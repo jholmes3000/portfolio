@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APEX 4 // 3D 4-Level Escalating Driving Gauntlet</title>
+
+  <!-- Google Fonts: Orbitron & Rajdhani for Arcade Telemetry + Inter for UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js r128 for High-Clarity 3D Highway & Sculpted Vehicles -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- Tone.js for Procedural Synth Sound Effects -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <!-- Strict 4-Color Palette Configuration (#13418a, #c20a4d, #000, #fff) -->
+  <script>
+    tailwind.config = {
+      theme: {
+        colors: {
+          transparent: 'transparent',
+          current: 'currentColor',
+          gauntlet: {
+            blue: '#13418a',
+            red: '#c20a4d',
+            black: '#000000',
+            white: '#ffffff',
+          }
+        },
+        fontFamily: {
+          display: ['Orbitron', 'sans-serif'],
+          hud: ['Rajdhani', 'sans-serif'],
+          sans: ['Inter', 'sans-serif'],
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* ==========================================================================
+       STRICT 4-COLOR PALETTE VARIABLES (#13418a, #c20a4d, #000, #fff)
+       ========================================================================== */
+    :root {
+      --g-blue: #13418a;
+      --g-red: #c20a4d;
+      --g-black: #000000;
+      --g-white: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--g-black);
+      color: var(--g-white);
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      margin: 0;
+    }
+
+    /* Custom Scrollbar strictly using #000, #13418a, #c20a4d */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--g-black);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--g-blue);
+      border-radius: 9999px;
+      border: 1px solid var(--g-red);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--g-red);
+    }
+
+    /* Architectural Cyber Highway Backdrop */
+    .cyber-backdrop {
+      background-color: #000000;
+      background-image:
+        radial-gradient(circle at 18% 15%, rgba(19, 65, 138, 0.35) 0%, transparent 45%),
+        radial-gradient(circle at 82% 85%, rgba(194, 10, 77, 0.28) 0%, transparent 48%),
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+    }
+
+    /* Responsive 3D Game Canvas */
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    #gameCanvas:active {
+      cursor: grabbing;
+    }
+  </style>
+</head>
+<body class="cyber-backdrop text-gauntlet-white antialiased selection:bg-gauntlet-red selection:text-gauntlet-white">
+
+  <!-- ========================================================================
+       NON-BLOCKING TOAST NOTIFICATION CONTAINER
+       ======================================================================== -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full px-4 sm:px-0"></div>
+
+  <!-- ========================================================================
+       TOP COMMAND HEADER
+       ======================================================================== -->
+  <header class="sticky top-0 z-40 bg-gauntlet-black/95 backdrop-blur-md border-b-2 border-gauntlet-blue">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gauntlet-red border-2 border-gauntlet-white flex items-center justify-center shadow-[0_0_18px_rgba(194,10,77,0.75)]">
+          <svg class="w-5 h-5 text-gauntlet-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+            <path d="M5 17H3a1 1 0 0 1-1-1v-4l2.5-5A2 2 0 0 1 6.3 6h11.4a2 2 0 0 1 1.8 1l2.5 5v4a1 1 0 0 1-1 1h-2"></path>
+            <circle cx="7" cy="17" r="2"></circle>
+            <circle cx="17" cy="17" r="2"></circle>
+          </svg>
+        </div>
+        <div>
+          <span class="font-display font-black tracking-wider text-base sm:text-lg text-gauntlet-white block leading-none">
+            APEX <span class="text-gauntlet-red">4</span> // 3D DRIVE
+          </span>
+          <span class="font-hud text-xs uppercase tracking-[0.22em] text-gauntlet-white/75 font-bold">
+            4-Level Escalating Highway Gauntlet
+          </span>
+        </div>
+      </div>
+
+      <!-- Level Progression Pills (1 -> 2 -> 3 -> 4) -->
+      <div id="levelPills" class="hidden sm:flex items-center gap-2">
+        <span data-lvl="1" class="lvl-pill px-3 py-1 rounded-lg font-display text-xs font-bold border border-gauntlet-red bg-gauntlet-red text-gauntlet-white">LVL 1</span>
+        <span class="text-gauntlet-white/40 text-xs">▶</span>
+        <span data-lvl="2" class="lvl-pill px-3 py-1 rounded-lg font-display text-xs font-bold border border-gauntlet-blue bg-gauntlet-black text-gauntlet-white/60">LVL 2</span>
+        <span class="text-gauntlet-white/40 text-xs">▶</span>
+        <span data-lvl="3" class="lvl-pill px-3 py-1 rounded-lg font-display text-xs font-bold border border-gauntlet-blue bg-gauntlet-black text-gauntlet-white/60">LVL 3</span>
+        <span class="text-gauntlet-white/40 text-xs">▶</span>
+        <span data-lvl="4" class="lvl-pill px-3 py-1 rounded-lg font-display text-xs font-bold border border-gauntlet-blue bg-gauntlet-black text-gauntlet-white/60">LVL 4</span>
+      </div>
+
+      <!-- Audio Toggle -->
+      <button id="audioToggleBtn" type="button" class="px-3.5 py-2 rounded-xl bg-gauntlet-blue/30 hover:bg-gauntlet-blue border border-gauntlet-blue text-gauntlet-white text-xs font-display font-bold uppercase tracking-wider flex items-center gap-2 transition-all active:scale-95">
+        <span id="audioDot" class="w-2.5 h-2.5 rounded-full bg-gauntlet-red"></span>
+        <span id="audioLabel">FX: OFF</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-3 sm:px-6 pt-6 pb-16">
+    <!-- ======================================================================
+         MAIN 3D DRIVING STAGE CONTAINER
+         ====================================================================== -->
+    <div class="rounded-3xl bg-gauntlet-black border-2 border-gauntlet-blue shadow-[0_0_45px_rgba(19,65,138,0.42)] overflow-hidden">
+
+      <!-- TOP ARCADE TELEMETRY HUD -->
+      <div class="px-4 sm:px-6 py-3.5 bg-gauntlet-black border-b-2 border-gauntlet-blue/80 grid grid-cols-2 md:grid-cols-12 gap-3 items-center">
+        <!-- Lives & Turbo Boost Gauge (4 cols) -->
+        <div class="col-span-2 md:col-span-4 space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-bold">
+            <span class="font-display text-xs sm:text-sm text-gauntlet-white uppercase tracking-wider">HEARTS REMAINING</span>
+            <span id="hudHpText" class="font-hud text-sm text-gauntlet-red">♥♥♥ (3)</span>
+          </div>
+          <div class="w-full h-3 rounded-full bg-gauntlet-blue/25 border border-gauntlet-white/45 overflow-hidden">
+            <div id="hudHpBar" class="h-full bg-gauntlet-blue transition-all duration-150" style="width: 100%"></div>
+          </div>
+
+          <div class="pt-0.5">
+            <div class="flex justify-between font-hud text-[11px] uppercase tracking-wider text-gauntlet-white/80 mb-0.5">
+              <span>Turbo Boost [Space / Shift]</span>
+              <span id="hudBoostText" class="text-gauntlet-white font-bold">100%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-gauntlet-black border border-gauntlet-white/40 overflow-hidden">
+              <div id="hudBoostBar" class="h-full bg-gauntlet-white transition-all duration-100" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Current Level Progress & Objective (4 cols) -->
+        <div class="col-span-1 md:col-span-4 flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl bg-gauntlet-blue/15 border border-gauntlet-blue/70 text-center">
+          <span id="hudLevelTitle" class="font-display text-xs sm:text-sm font-black text-gauntlet-red uppercase tracking-wider">
+            LEVEL 1 // NIGHT EXPRESSWAY
+          </span>
+          <span id="hudObjectiveText" class="font-hud text-xs sm:text-sm font-bold text-gauntlet-white mt-0.5">
+            CLEAR 12 TRAFFIC CARS (0 / 12)
+          </span>
+          <div class="w-full h-1.5 rounded-full bg-gauntlet-black border border-gauntlet-blue/70 overflow-hidden mt-1.5">
+            <div id="hudLevelProgressBar" class="h-full bg-gauntlet-red transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Score & Speed Telemetry (4 cols) -->
+        <div class="col-span-1 md:col-span-4 flex flex-col items-end justify-center space-y-0.5">
+          <div class="flex items-center gap-1.5">
+            <span id="hudSpeedBadge" class="px-2 py-0.5 rounded bg-gauntlet-blue text-gauntlet-white font-display text-[10px] font-black uppercase tracking-wider">
+              120 MPH
+            </span>
+            <span id="hudDifficultyBadge" class="px-2 py-0.5 rounded bg-gauntlet-red text-gauntlet-white font-display text-[10px] font-black uppercase tracking-wider">
+              THREAT: LOW
+            </span>
+          </div>
+          <span id="hudScoreText" class="font-display text-2xl sm:text-3xl font-black text-gauntlet-white tracking-wider">
+            0
+          </span>
+          <span class="font-hud text-[11px] text-gauntlet-white/70 uppercase tracking-wider">TOTAL SCORE</span>
+        </div>
+      </div>
+
+      <!-- 3D DRIVING ARENA CANVAS VIEWPORT -->
+      <div id="arenaViewport" class="relative w-full h-[420px] sm:h-[510px] bg-gauntlet-black select-none">
+        <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+
+        <!-- Start / Level Transition / Game Over / Victory Overlay -->
+        <div id="gameOverlay" class="absolute inset-0 bg-gauntlet-black/88 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-20">
+          <span id="overlayBadge" class="px-4 py-1 rounded-full bg-gauntlet-red/20 border border-gauntlet-red text-gauntlet-red font-display text-xs font-bold uppercase tracking-widest mb-3">
+            3D HIGH-VISIBILITY HIGHWAY GAUNTLET
+          </span>
+          <h1 id="overlayTitle" class="font-display text-3xl sm:text-5xl font-black text-gauntlet-white mb-2 tracking-wide">
+            CONQUER ALL 4 LEVELS
+          </h1>
+          <p id="overlayDesc" class="text-sm sm:text-base text-gauntlet-white/85 max-w-xl mb-6 leading-relaxed">
+            Steer your 3D interceptor (<strong class="text-gauntlet-white">A / D</strong> or <strong class="text-gauntlet-white">Left / Right</strong>) past crisp, brightly illuminated <strong class="text-gauntlet-blue">Incoming Cars</strong> and <strong class="text-gauntlet-red">Heavy Haulers</strong>. You start with <strong class="text-gauntlet-white">3 Hearts</strong>, lose 1 heart on a crash or wall hit, and earn <strong class="text-gauntlet-red">+1 Heart</strong> every time you complete a level!
+          </p>
+
+          <button
+            id="primaryActionBtn"
+            type="button"
+            class="px-9 py-4 rounded-2xl bg-gauntlet-red hover:bg-gauntlet-red/90 text-gauntlet-white font-display font-bold tracking-wider text-base border-2 border-gauntlet-white/50 shadow-[0_0_30px_rgba(194,10,77,0.85)] transition-all active:scale-95"
+          >
+            START LEVEL 1
+          </button>
+        </div>
+      </div>
+
+      <!-- ON-SCREEN TOUCH / MOBILE CONTROLS + CAMERA ANGLE SWITCHER -->
+      <div class="px-4 sm:px-6 py-4 bg-gauntlet-black border-t-2 border-gauntlet-blue/80">
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+          <!-- Steering & Camera Controls -->
+          <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
+            <button id="btnLeft" type="button" class="flex-1 sm:flex-initial px-5 py-3.5 rounded-xl bg-gauntlet-blue/30 active:bg-gauntlet-blue border-2 border-gauntlet-blue text-gauntlet-white font-display font-bold text-xs sm:text-sm uppercase tracking-wider select-none">
+              ◀ STEER LEFT [A]
+            </button>
+            <button id="btnRight" type="button" class="flex-1 sm:flex-initial px-5 py-3.5 rounded-xl bg-gauntlet-blue/30 active:bg-gauntlet-blue border-2 border-gauntlet-blue text-gauntlet-white font-display font-bold text-xs sm:text-sm uppercase tracking-wider select-none">
+              STEER RIGHT [D] ▶
+            </button>
+            <button id="btnCamToggle" type="button" class="px-3.5 py-3.5 rounded-xl bg-gauntlet-black hover:bg-gauntlet-blue/30 border-2 border-gauntlet-blue text-gauntlet-white font-display font-bold text-xs uppercase tracking-wider select-none">
+              CAM [V]
+            </button>
+          </div>
+
+          <!-- Turbo Boost Button -->
+          <button id="btnBoost" type="button" class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-gauntlet-red border-2 border-gauntlet-white text-gauntlet-white font-display font-bold text-xs sm:text-sm uppercase tracking-wider shadow-[0_0_20px_rgba(194,10,77,0.65)] active:scale-95 select-none">
+            🔥 TURBO BOOST [SPACE]
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================================
+         4-LEVEL DIFFICULTY BREAKDOWN STRIP
+         ====================================================================== -->
+    <section class="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="levelRoadmapGrid">
+      <!-- Populated dynamically via JS -->
+    </section>
+  </main>
+
+  <!-- ========================================================================
+       3D ESCALATING DRIVING ENGINE (Three.js r128) & PROCEDURAL AUDIO (Tone.js)
+       ======================================================================== -->
+  <script>
+    const PALETTE = {
+      BLUE: '#13418a',
+      RED: '#c20a4d',
+      BLACK: '#000000',
+      WHITE: '#ffffff'
+    };
+
+    const HEX = {
+      BLUE: 0x13418a,
+      RED: 0xc20a4d,
+      BLACK: 0x000000,
+      WHITE: 0xffffff
+    };
+
+    /* ========================================================================
+       1. NON-BLOCKING TOAST SYSTEM
+       ======================================================================== */
+    function showToast(title, message, accent = 'red') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const borderClass = accent === 'blue' ? 'border-gauntlet-blue' : 'border-gauntlet-red';
+      const badgeClass = accent === 'blue' ? 'bg-gauntlet-blue' : 'bg-gauntlet-red';
+
+      toast.className = `pointer-events-auto p-3.5 rounded-2xl bg-gauntlet-black/95 border-2 ${borderClass} shadow-[0_10px_30px_rgba(0,0,0,0.95)] transition-all duration-300 transform translate-y-2 opacity-0`;
+      toast.innerHTML = `
+        <div class="flex items-start gap-2.5">
+          <span class="mt-1 w-2.5 h-2.5 rounded-full ${badgeClass} shrink-0"></span>
+          <div class="flex-1 min-w-0">
+            <p class="font-display font-bold text-xs uppercase tracking-wider text-gauntlet-white">${title}</p>
+            <p class="text-xs text-gauntlet-white/85 mt-0.5 leading-relaxed">${message}</p>
+          </div>
+        </div>
+      `;
+
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 260);
+      }, 2400);
+    }
+
+    /* ========================================================================
+       2. PROCEDURAL SYNTH AUDIO ENGINE (Tone.js)
+       ======================================================================== */
+    const SoundFX = {
+      enabled: false,
+      synth: null,
+      bass: null,
+
+      async toggle() {
+        try {
+          if (!this.enabled) {
+            await Tone.start();
+            if (!this.synth) {
+              this.synth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'triangle' },
+                envelope: { attack: 0.008, decay: 0.14, sustain: 0.05, release: 0.25 }
+              }).toDestination();
+              this.synth.volume.value = -10;
+
+              this.bass = new Tone.MonoSynth({
+                oscillator: { type: 'sawtooth' },
+                envelope: { attack: 0.01, decay: 0.25, sustain: 0.1, release: 0.3 }
+              }).toDestination();
+              this.bass.volume.value = -12;
+            }
+            this.enabled = true;
+            this.playPass(1);
+          } else {
+            this.enabled = false;
+          }
+          document.getElementById('audioDot').className = this.enabled
+            ? 'w-2.5 h-2.5 rounded-full bg-gauntlet-white animate-pulse'
+            : 'w-2.5 h-2.5 rounded-full bg-gauntlet-red';
+          document.getElementById('audioLabel').textContent = this.enabled ? 'FX: ON' : 'FX: OFF';
+        } catch (e) {
+          console.warn('Audio init skipped:', e);
+        }
+      },
+
+      playPass(step) {
+        if (!this.enabled || !this.synth) return;
+        const notes = ['C5', 'D5', 'E5', 'G5', 'A5', 'C6'];
+        this.synth.triggerAttackRelease(notes[step % notes.length], '32n', Tone.now());
+      },
+
+      playBoost() {
+        if (!this.enabled || !this.synth) return;
+        this.synth.triggerAttackRelease(['G4', 'D5'], '16n', Tone.now());
+      },
+
+      playCrash() {
+        if (!this.enabled || !this.bass) return;
+        this.bass.triggerAttackRelease('C2', '8n', Tone.now());
+      },
+
+      playLevelClear() {
+        if (!this.enabled || !this.synth) return;
+        const now = Tone.now();
+        this.synth.triggerAttackRelease(['C4', 'E4', 'G4'], '16n', now);
+        this.synth.triggerAttackRelease(['E4', 'G4', 'C5'], '8n', now + 0.1);
+        this.synth.triggerAttackRelease(['G4', 'C5', 'E5'], '4n', now + 0.22);
+      }
+    };
+
+    document.getElementById('audioToggleBtn').addEventListener('click', () => SoundFX.toggle());
+
+    /* ========================================================================
+       3. 4 PROGRESSIVELY HARDER 3D DRIVING LEVEL DEFINITIONS
+       ======================================================================== */
+    const LEVELS = [
+      {
+        num: 1,
+        name: 'LEVEL 1 // NIGHT EXPRESSWAY',
+        threat: 'THREAT: MODERATE',
+        mphDisplay: 125,
+        carsToClear: 22,
+        baseSpeed: 1.55,
+        spawnInterval: 34,
+        maxCarsPerWave: 2,
+        truckChance: 0.25,
+        laneChangerChance: 0.0,
+        description: 'Avoid 22 incoming vehicles across the 4-lane highway. Complete the level to earn +1 bonus heart for Stage 2.'
+      },
+      {
+        num: 2,
+        name: 'LEVEL 2 // RUSH HOUR SURGE',
+        threat: 'THREAT: ELEVATED',
+        mphDisplay: 165,
+        carsToClear: 34,
+        baseSpeed: 1.95,
+        spawnInterval: 27,
+        maxCarsPerWave: 3,
+        truckChance: 0.32,
+        laneChangerChance: 0.15,
+        description: 'Avoid 34 dense incoming vehicles as multi-lane traffic convoys and Heavy Haulers surge down the expressway.'
+      },
+      {
+        num: 3,
+        name: 'LEVEL 3 // LANE-SHIFTER CONVOY',
+        threat: 'THREAT: SEVERE',
+        mphDisplay: 210,
+        carsToClear: 48,
+        baseSpeed: 2.35,
+        spawnInterval: 22,
+        maxCarsPerWave: 3,
+        truckChance: 0.35,
+        laneChangerChance: 0.45,
+        description: 'Avoid 48 high-speed vehicles while Crimson Interceptors signal and switch lanes mid-approach.'
+      },
+      {
+        num: 4,
+        name: 'LEVEL 4 // OMEGA REDLINE',
+        threat: 'THREAT: EXTREME',
+        mphDisplay: 265,
+        carsToClear: 65,
+        baseSpeed: 2.85,
+        spawnInterval: 18,
+        maxCarsPerWave: 3,
+        truckChance: 0.38,
+        laneChangerChance: 0.65,
+        description: 'Final Stage! Survive relentless 3-lane traffic walls and hyper-speed lane-changers to clear 65 vehicles with your earned hearts!'
+      }
+    ];
+
+    /* ========================================================================
+       4. 3D DRIVING GAUNTLET ENGINE (Three.js r128)
+       ======================================================================== */
+    const DriveGauntlet = {
+      canvas: null,
+      scene: null,
+      camera: null,
+      renderer: null,
+      width: 0,
+      height: 0,
+
+      roadWidth: 16,
+      laneCount: 4,
+      running: false,
+      currentLevelIdx: 0,
+      runLives: 3,
+      carsCleared: 0,
+      score: 0,
+      lastTime: 0,
+      shake: 0,
+      overlayAction: 'start',
+
+      cameraMode: 0,
+      isMouseDragging: false,
+      prevMouseX: 0,
+      prevMouseY: 0,
+      camYawOffset: 0,
+      camPitchOffset: 0,
+
+      keys: {},
+      touchStartX: null,
+
+      player: null,
+      playerGroup: null,
+      playerWheels: [],
+      playerFlameLeft: null,
+      playerFlameRight: null,
+      heroLight: null,
+
+      roadDashes: [],
+      roadArches: [],
+      sceneryGroup: null,
+      sceneryProps: [],
+      sceneryRotators: [],
+      traffic: [],
+      floatingSprites: [],
+      spawnTimer: 0,
+
+      init() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.setupThreeScene();
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+
+        // Keyboard Listeners
+        window.addEventListener('keydown', (e) => {
+          this.keys[e.code] = true;
+          if (e.code === 'KeyV') this.cycleCameraMode();
+          if (!this.running) return;
+          if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+            e.preventDefault();
+          }
+          if ((e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && this.player && this.player.boost > 15 && !this.player.boosting) {
+            SoundFX.playBoost();
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          this.keys[e.code] = false;
+        });
+
+        // Interactive 3D Mouse Orbit Camera
+        this.canvas.addEventListener('mousedown', (e) => {
+          this.isMouseDragging = true;
+          this.prevMouseX = e.clientX;
+          this.prevMouseY = e.clientY;
+        });
+        window.addEventListener('mouseup', () => {
+          this.isMouseDragging = false;
+        });
+        window.addEventListener('mousemove', (e) => {
+          if (!this.isMouseDragging) return;
+          const dx = e.clientX - this.prevMouseX;
+          const dy = e.clientY - this.prevMouseY;
+          this.prevMouseX = e.clientX;
+          this.prevMouseY = e.clientY;
+          this.camYawOffset = Math.max(-0.85, Math.min(0.85, this.camYawOffset - dx * 0.006));
+          this.camPitchOffset = Math.max(-0.2, Math.min(0.6, this.camPitchOffset + dy * 0.005));
+        });
+
+        // Touch Swipe Steering
+        this.canvas.addEventListener('touchstart', (e) => {
+          if (e.touches.length > 0) this.touchStartX = e.touches[0].clientX;
+        }, { passive: true });
+
+        this.canvas.addEventListener('touchmove', (e) => {
+          if (!this.running || this.touchStartX === null || e.touches.length === 0) return;
+          const curX = e.touches[0].clientX;
+          const dx = curX - this.touchStartX;
+          this.touchStartX = curX;
+          if (this.player) {
+            this.player.x += dx * 0.045;
+            this.player.vx = dx * 0.22;
+          }
+        }, { passive: true });
+
+        this.canvas.addEventListener('touchend', () => {
+          this.touchStartX = null;
+        });
+
+        // On-Screen Touch / Click Controls
+        this.bindHoldBtn('btnLeft', 'ArrowLeft');
+        this.bindHoldBtn('btnRight', 'ArrowRight');
+        this.bindHoldBtn('btnBoost', 'Space');
+        document.getElementById('btnCamToggle').addEventListener('click', () => this.cycleCameraMode());
+
+        document.getElementById('primaryActionBtn').addEventListener('click', () => {
+          if (this.overlayAction === 'next') {
+            this.startLevel(this.currentLevelIdx + 1, false);
+          } else {
+            this.score = 0;
+            this.startLevel(0, true);
+          }
+        });
+
+        this.prepareLevel(0, true);
+        this.renderScene();
+      },
+
+      bindHoldBtn(id, code) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          this.keys[code] = true;
+          if (code === 'Space' && this.running && this.player && this.player.boost > 15) {
+            SoundFX.playBoost();
+          }
+        });
+        const release = () => { this.keys[code] = false; };
+        el.addEventListener('pointerup', release);
+        el.addEventListener('pointerleave', release);
+        el.addEventListener('pointercancel', release);
+      },
+
+      cycleCameraMode() {
+        this.cameraMode = (this.cameraMode + 1) % 3;
+        this.camYawOffset = 0;
+        this.camPitchOffset = 0;
+        const modes = ['ELEVATED CHASE CAM', 'HOOD / BUMPER CAM', 'HIGH TACTICAL CAM'];
+        showToast('Camera Angle', `Switched to ${modes[this.cameraMode]} (or drag mouse to orbit).`, 'blue');
+      },
+
+      resize() {
+        const viewport = document.getElementById('arenaViewport');
+        if (!viewport || !this.renderer || !this.camera) return;
+        this.width = viewport.clientWidth;
+        this.height = viewport.clientHeight;
+        this.camera.aspect = this.width / Math.max(1, this.height);
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(this.width, this.height, false);
+      },
+
+      setupThreeScene() {
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(HEX.BLACK);
+        this.scene.fog = new THREE.FogExp2(HEX.BLACK, 0.0032);
+
+        this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 360);
+
+        this.renderer = new THREE.WebGLRenderer({
+          canvas: this.canvas,
+          antialias: true,
+          powerPreference: 'high-performance'
+        });
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        // High-Clarity 3D Studio & Expressway Lighting
+        this.scene.add(new THREE.AmbientLight(HEX.WHITE, 1.25));
+
+        const hemi = new THREE.HemisphereLight(HEX.WHITE, HEX.BLUE, 1.0);
+        hemi.position.set(0, 35, 0);
+        this.scene.add(hemi);
+
+        const keyLight = new THREE.DirectionalLight(HEX.WHITE, 1.35);
+        keyLight.position.set(8, 30, 18);
+        this.scene.add(keyLight);
+
+        const blueRim = new THREE.DirectionalLight(HEX.BLUE, 1.1);
+        blueRim.position.set(-20, 15, -25);
+        this.scene.add(blueRim);
+
+        const redRim = new THREE.DirectionalLight(HEX.RED, 0.95);
+        redRim.position.set(20, 15, -25);
+        this.scene.add(redRim);
+
+        this.heroLight = new THREE.PointLight(HEX.WHITE, 1.4, 24);
+        this.heroLight.position.set(0, 4.5, 2.5);
+        this.scene.add(this.heroLight);
+
+        this.buildHighwayEnvironment();
+        this.buildPlayerCarMesh();
+      },
+
+      buildHighwayEnvironment() {
+        // Illuminated Royal-Sheen Asphalt Surface
+        const roadGeo = new THREE.PlaneGeometry(this.roadWidth, 360);
+        const roadMat = new THREE.MeshStandardMaterial({
+          color: HEX.BLACK,
+          emissive: HEX.BLUE,
+          emissiveIntensity: 0.24,
+          roughness: 0.35,
+          metalness: 0.45
+        });
+        const road = new THREE.Mesh(roadGeo, roadMat);
+        road.rotation.x = -Math.PI / 2;
+        road.position.set(0, 0, -150);
+        this.scene.add(road);
+
+        // Guardrails (#c20a4d Left & #13418a Right) + Pure White Edge Lines
+        const railGeo = new THREE.BoxGeometry(0.45, 0.95, 360);
+        const leftRail = new THREE.Mesh(railGeo, new THREE.MeshStandardMaterial({ color: HEX.RED, emissive: HEX.RED, emissiveIntensity: 0.5 }));
+        leftRail.position.set(-this.roadWidth * 0.5 - 0.3, 0.48, -150);
+        this.scene.add(leftRail);
+
+        const rightRail = new THREE.Mesh(railGeo, new THREE.MeshStandardMaterial({ color: HEX.BLUE, emissive: HEX.BLUE, emissiveIntensity: 0.6 }));
+        rightRail.position.set(this.roadWidth * 0.5 + 0.3, 0.48, -150);
+        this.scene.add(rightRail);
+
+        const edgeGeo = new THREE.PlaneGeometry(0.26, 360);
+        const edgeMat = new THREE.MeshBasicMaterial({ color: HEX.WHITE });
+        const leftEdge = new THREE.Mesh(edgeGeo, edgeMat);
+        leftEdge.rotation.x = -Math.PI / 2;
+        leftEdge.position.set(-this.roadWidth * 0.5 + 0.25, 0.02, -150);
+        this.scene.add(leftEdge);
+
+        const rightEdge = new THREE.Mesh(edgeGeo, edgeMat);
+        rightEdge.rotation.x = -Math.PI / 2;
+        rightEdge.position.set(this.roadWidth * 0.5 - 0.25, 0.02, -150);
+        this.scene.add(rightEdge);
+
+        // Scrolling Lane Dividers
+        const dashGeo = new THREE.PlaneGeometry(0.18, 3.8);
+        const dashMat = new THREE.MeshBasicMaterial({ color: HEX.WHITE });
+        const laneW = this.roadWidth / this.laneCount;
+        this.roadDashes = [];
+
+        for (let l = 1; l < this.laneCount; l++) {
+          const lx = -this.roadWidth * 0.5 + laneW * l;
+          for (let z = 20; z > -290; z -= 12) {
+            const dash = new THREE.Mesh(dashGeo, dashMat);
+            dash.rotation.x = -Math.PI / 2;
+            dash.position.set(lx, 0.02, z);
+            this.scene.add(dash);
+            this.roadDashes.push(dash);
+          }
+        }
+
+        // Overhead Highway Light Gantries
+        this.roadArches = [];
+        for (let z = -15; z > -295; z -= 35) {
+          const arch = new THREE.Group();
+          const pGeo = new THREE.BoxGeometry(0.38, 7.6, 0.38);
+          const pMat = new THREE.MeshBasicMaterial({ color: HEX.BLUE });
+
+          const lp = new THREE.Mesh(pGeo, pMat);
+          lp.position.set(-this.roadWidth * 0.5 - 0.5, 3.8, 0);
+          arch.add(lp);
+
+          const rp = new THREE.Mesh(pGeo, pMat);
+          rp.position.set(this.roadWidth * 0.5 + 0.5, 3.8, 0);
+          arch.add(rp);
+
+          const topBeam = new THREE.Mesh(
+            new THREE.BoxGeometry(this.roadWidth + 1.4, 0.26, 0.34),
+            new THREE.MeshBasicMaterial({ color: Math.abs(z) % 70 === 0 ? HEX.RED : HEX.WHITE })
+          );
+          topBeam.position.set(0, 7.6, 0);
+          arch.add(topBeam);
+
+          arch.position.z = z;
+          this.scene.add(arch);
+          this.roadArches.push(arch);
+        }
+
+        this.sceneryGroup = new THREE.Group();
+        this.scene.add(this.sceneryGroup);
+      },
+
+      buildLevelScenery(levelIdx) {
+        if (this.sceneryGroup) {
+          this.scene.remove(this.sceneryGroup);
+        }
+        this.sceneryGroup = new THREE.Group();
+        this.sceneryProps = [];
+        this.sceneryRotators = [];
+
+        if (levelIdx === 0) {
+          // LEVEL 1 SCENERY: Cyber Metropolis Skyline (#13418a & #c20a4d Skyscrapers + Glowing Horizon Ring)
+          const horizonRing = new THREE.Mesh(
+            new THREE.TorusGeometry(42, 0.7, 12, 64),
+            new THREE.MeshBasicMaterial({ color: HEX.BLUE })
+          );
+          horizonRing.position.set(0, 12, -230);
+          this.sceneryGroup.add(horizonRing);
+          this.sceneryRotators.push({ mesh: horizonRing, speed: 0.002 });
+
+          for (let z = -10; z > -310; z -= 25) {
+            for (const side of [-1, 1]) {
+              const h = 14 + Math.abs(Math.sin(z * 0.37 + side)) * 28;
+              const w = 5 + Math.abs(Math.cos(z * 0.21)) * 4;
+              const isCrimson = Math.abs(Math.round(z / 25) + side) % 3 === 0;
+              const towerMat = new THREE.MeshStandardMaterial({
+                color: HEX.BLACK,
+                emissive: isCrimson ? HEX.RED : HEX.BLUE,
+                emissiveIntensity: 0.35,
+                roughness: 0.3
+              });
+              const tower = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), towerMat);
+              this.addCrispEdges(tower, isCrimson ? HEX.RED : HEX.WHITE);
+
+              // Glowing vertical window beacon strip
+              const winStrip = new THREE.Mesh(
+                new THREE.BoxGeometry(0.25, h * 0.78, 0.25),
+                new THREE.MeshBasicMaterial({ color: isCrimson ? HEX.WHITE : HEX.RED })
+              );
+              winStrip.position.set(-side * (w * 0.5 + 0.05), 0, 0);
+              tower.add(winStrip);
+
+              const distX = this.roadWidth * 0.5 + 8 + Math.abs(Math.sin(z * 0.5)) * 12;
+              tower.position.set(side * distX, h * 0.5 - 1, z);
+              this.sceneryGroup.add(tower);
+              this.sceneryProps.push(tower);
+            }
+          }
+        } else if (levelIdx === 1) {
+          // LEVEL 2 SCENERY: Alpine Mountain Canyon Ridge & Relay Spires
+          const crimsonSun = new THREE.Mesh(
+            new THREE.CircleGeometry(30, 48),
+            new THREE.MeshBasicMaterial({ color: HEX.RED })
+          );
+          crimsonSun.position.set(0, 22, -245);
+          this.sceneryGroup.add(crimsonSun);
+
+          const sunRing = new THREE.Mesh(
+            new THREE.RingGeometry(32, 33.5, 48),
+            new THREE.MeshBasicMaterial({ color: HEX.WHITE, side: THREE.DoubleSide })
+          );
+          sunRing.position.set(0, 22, -244);
+          this.sceneryGroup.add(sunRing);
+
+          for (let z = -15; z > -315; z -= 30) {
+            for (const side of [-1, 1]) {
+              const peakH = 20 + Math.abs(Math.cos(z * 0.29 + side)) * 26;
+              const peakR = 11 + Math.abs(Math.sin(z * 0.41)) * 7;
+              const peakMat = new THREE.MeshStandardMaterial({
+                color: HEX.BLACK,
+                emissive: HEX.BLUE,
+                emissiveIntensity: 0.28,
+                roughness: 0.65
+              });
+              const peak = new THREE.Mesh(new THREE.ConeGeometry(peakR, peakH, 5), peakMat);
+              this.addCrispEdges(peak, side < 0 ? HEX.RED : HEX.WHITE);
+              peak.position.set(side * (this.roadWidth * 0.5 + 14 + peakR * 0.4), peakH * 0.5 - 1, z);
+              this.sceneryGroup.add(peak);
+              this.sceneryProps.push(peak);
+            }
+          }
+        } else if (levelIdx === 2) {
+          // LEVEL 3 SCENERY: Coastal Ocean Causeway & Suspension Bridge Towers
+          const oceanGeo = new THREE.PlaneGeometry(320, 360);
+          const oceanMat = new THREE.MeshStandardMaterial({
+            color: HEX.BLACK,
+            emissive: HEX.BLUE,
+            emissiveIntensity: 0.35,
+            roughness: 0.2,
+            metalness: 0.7
+          });
+          const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+          ocean.rotation.x = -Math.PI / 2;
+          ocean.position.set(0, -1.2, -150);
+          this.sceneryGroup.add(ocean);
+
+          for (let z = -20; z > -320; z -= 50) {
+            const bridgeSpan = new THREE.Group();
+            for (const side of [-1, 1]) {
+              const pylon = new THREE.Mesh(
+                new THREE.BoxGeometry(1.4, 34, 1.4),
+                new THREE.MeshStandardMaterial({ color: HEX.WHITE, emissive: HEX.BLUE, emissiveIntensity: 0.3 })
+              );
+              this.addCrispEdges(pylon, HEX.RED);
+              pylon.position.set(side * (this.roadWidth * 0.5 + 3.2), 16, 0);
+              bridgeSpan.add(pylon);
+
+              // Diagonal Crimson Suspension Cables
+              const cable = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.08, 0.08, 32, 6),
+                new THREE.MeshBasicMaterial({ color: HEX.RED })
+              );
+              cable.rotation.x = Math.PI * 0.34;
+              cable.position.set(side * (this.roadWidth * 0.5 + 3.2), 16, -13);
+              bridgeSpan.add(cable);
+            }
+            const crossBeam = new THREE.Mesh(
+              new THREE.BoxGeometry(this.roadWidth + 8, 1.1, 1.2),
+              new THREE.MeshBasicMaterial({ color: HEX.BLUE })
+            );
+            crossBeam.position.set(0, 27, 0);
+            bridgeSpan.add(crossBeam);
+
+            bridgeSpan.position.z = z;
+            this.sceneryGroup.add(bridgeSpan);
+            this.sceneryProps.push(bridgeSpan);
+          }
+        } else {
+          // LEVEL 4 SCENERY: Orbital Cyber-Reactor Core & Floating Monoliths
+          const outerCore = new THREE.Mesh(
+            new THREE.TorusGeometry(48, 1.1, 12, 64),
+            new THREE.MeshBasicMaterial({ color: HEX.RED })
+          );
+          outerCore.position.set(0, 18, -235);
+          this.sceneryGroup.add(outerCore);
+          this.sceneryRotators.push({ mesh: outerCore, speed: 0.008 });
+
+          const innerCore = new THREE.Mesh(
+            new THREE.TorusGeometry(32, 0.85, 12, 64),
+            new THREE.MeshBasicMaterial({ color: HEX.WHITE })
+          );
+          innerCore.position.set(0, 18, -232);
+          this.sceneryGroup.add(innerCore);
+          this.sceneryRotators.push({ mesh: innerCore, speed: -0.012 });
+
+          for (let z = -15; z > -315; z -= 30) {
+            for (const side of [-1, 1]) {
+              const monolith = new THREE.Mesh(
+                new THREE.OctahedronGeometry(3.8, 0),
+                new THREE.MeshStandardMaterial({
+                  color: HEX.BLACK,
+                  emissive: side < 0 ? HEX.RED : HEX.BLUE,
+                  emissiveIntensity: 0.45
+                })
+              );
+              this.addCrispEdges(monolith, HEX.WHITE);
+              monolith.position.set(side * (this.roadWidth * 0.5 + 11), 9 + Math.sin(z) * 3, z);
+              this.sceneryGroup.add(monolith);
+              this.sceneryProps.push(monolith);
+              this.sceneryRotators.push({ mesh: monolith, speed: 0.02 * side });
+            }
+          }
+        }
+
+        this.scene.add(this.sceneryGroup);
+      },
+
+      addCrispEdges(mesh, edgeHex) {
+        const edges = new THREE.EdgesGeometry(mesh.geometry);
+        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: edgeHex }));
+        mesh.add(line);
+      },
+
+      buildPlayerCarMesh() {
+        if (this.playerGroup) this.scene.remove(this.playerGroup);
+        const group = new THREE.Group();
+
+        const bodyMat = new THREE.MeshStandardMaterial({
+          color: HEX.BLUE,
+          emissive: HEX.BLUE,
+          emissiveIntensity: 0.25,
+          roughness: 0.22,
+          metalness: 0.55
+        });
+        const stripeMat = new THREE.MeshBasicMaterial({ color: HEX.WHITE });
+        const glassMat = new THREE.MeshStandardMaterial({
+          color: HEX.BLACK,
+          emissive: HEX.BLUE,
+          emissiveIntensity: 0.3,
+          roughness: 0.1
+        });
+
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.58, 4.35), bodyMat);
+        chassis.position.set(0, 0.54, 0);
+        this.addCrispEdges(chassis, HEX.WHITE);
+        group.add(chassis);
+
+        const skirts = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.12, 3.8), stripeMat);
+        skirts.position.set(0, 0.28, 0);
+        group.add(skirts);
+
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.48, 2.15), bodyMat);
+        cabin.position.set(0, 1.0, 0.18);
+        this.addCrispEdges(cabin, HEX.WHITE);
+        group.add(cabin);
+
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.4, 2.2), glassMat);
+        glass.position.set(0, 0.99, 0.18);
+        this.addCrispEdges(glass, HEX.WHITE);
+        group.add(glass);
+
+        // Twin White Racing Stripes
+        for (const sx of [-0.25, 0.25]) {
+          const st = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 4.32), stripeMat);
+          st.position.set(sx, 0.84, 0);
+          group.add(st);
+        }
+
+        // Crimson GT Rear Wing
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.1, 0.38), new THREE.MeshBasicMaterial({ color: HEX.RED }));
+        wing.position.set(0, 1.22, 2.0);
+        this.addCrispEdges(wing, HEX.WHITE);
+        group.add(wing);
+
+        // Forward Headlight Beams onto Road
+        const beamMat = new THREE.MeshBasicMaterial({ color: HEX.WHITE, transparent: true, opacity: 0.16 });
+        for (const bx of [-0.65, 0.65]) {
+          const beam = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 11), beamMat);
+          beam.rotation.x = -Math.PI / 2;
+          beam.position.set(bx, 0.03, -7.5);
+          group.add(beam);
+        }
+
+        // Crimson Taillights
+        const tlMat = new THREE.MeshBasicMaterial({ color: HEX.RED });
+        for (const tx of [-0.6, 0.6]) {
+          const tl = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.18, 0.1), tlMat);
+          tl.position.set(tx, 0.6, 2.2);
+          group.add(tl);
+        }
+
+        // Turbo Exhaust Flame Cones
+        const flameGeo = new THREE.ConeGeometry(0.18, 1.4, 10);
+        flameGeo.rotateX(Math.PI / 2);
+        const flameMat = new THREE.MeshBasicMaterial({ color: HEX.RED, transparent: true, opacity: 0.92 });
+
+        this.playerFlameLeft = new THREE.Mesh(flameGeo, flameMat);
+        this.playerFlameLeft.position.set(-0.55, 0.36, 2.8);
+        this.playerFlameLeft.visible = false;
+        group.add(this.playerFlameLeft);
+
+        this.playerFlameRight = new THREE.Mesh(flameGeo, flameMat);
+        this.playerFlameRight.position.set(0.55, 0.36, 2.8);
+        this.playerFlameRight.visible = false;
+        group.add(this.playerFlameRight);
+
+        // 4 Spinning Wheels
+        this.playerWheels = [];
+        const wGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 14);
+        wGeo.rotateZ(Math.PI / 2);
+        const tMat = new THREE.MeshBasicMaterial({ color: HEX.BLACK });
+        const rGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.3, 10);
+        rGeo.rotateZ(Math.PI / 2);
+        const rMat = new THREE.MeshBasicMaterial({ color: HEX.WHITE });
+
+        for (const [wx, wz] of [[-0.95, -1.36], [0.95, -1.36], [-0.95, 1.36], [0.95, 1.36]]) {
+          const wg = new THREE.Group();
+          wg.add(new THREE.Mesh(wGeo, tMat));
+          wg.add(new THREE.Mesh(rGeo, rMat));
+          wg.position.set(wx, 0.38, wz);
+          group.add(wg);
+          this.playerWheels.push(wg);
+        }
+
+        this.playerGroup = group;
+        this.scene.add(group);
+      },
+
+      /* ----------------------------------------------------------------------
+         HIGH-CLARITY INCOMING 3D TRAFFIC VEHICLE BUILDER
+         ---------------------------------------------------------------------- */
+      createIncomingVehicleMesh(type) {
+        const group = new THREE.Group();
+        const wheels = [];
+
+        const wGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 14);
+        wGeo.rotateZ(Math.PI / 2);
+        const tMat = new THREE.MeshBasicMaterial({ color: HEX.BLACK });
+        const rGeo = new THREE.CylinderGeometry(0.21, 0.21, 0.3, 10);
+        rGeo.rotateZ(Math.PI / 2);
+        const rMat = new THREE.MeshBasicMaterial({ color: HEX.WHITE });
+
+        const addWheel = (wx, wz) => {
+          const wg = new THREE.Group();
+          wg.add(new THREE.Mesh(wGeo, tMat));
+          wg.add(new THREE.Mesh(rGeo, rMat));
+          wg.position.set(wx, 0.38, wz);
+          group.add(wg);
+          wheels.push(wg);
+        };
+
+        if (type === 'truck') {
+          const trailerMat = new THREE.MeshStandardMaterial({
+            color: HEX.BLUE,
+            emissive: HEX.BLUE,
+            emissiveIntensity: 0.38,
+            roughness: 0.28,
+            metalness: 0.4
+          });
+          const trailer = new THREE.Mesh(new THREE.BoxGeometry(2.38, 2.4, 6.8), trailerMat);
+          trailer.position.set(0, 1.5, -0.6);
+          this.addCrispEdges(trailer, HEX.WHITE);
+          group.add(trailer);
+
+          const stripe = new THREE.Mesh(
+            new THREE.BoxGeometry(2.44, 0.3, 6.86),
+            new THREE.MeshBasicMaterial({ color: HEX.WHITE })
+          );
+          stripe.position.set(0, 1.5, -0.6);
+          group.add(stripe);
+
+          const cab = new THREE.Mesh(
+            new THREE.BoxGeometry(2.24, 1.9, 1.95),
+            new THREE.MeshStandardMaterial({ color: HEX.WHITE, emissive: HEX.WHITE, emissiveIntensity: 0.2 })
+          );
+          cab.position.set(0, 1.25, 3.6);
+          this.addCrispEdges(cab, HEX.BLUE);
+          group.add(cab);
+
+          const cabWindshield = new THREE.Mesh(
+            new THREE.BoxGeometry(2.05, 0.72, 0.12),
+            new THREE.MeshBasicMaterial({ color: HEX.BLACK })
+          );
+          cabWindshield.position.set(0, 1.62, 4.56);
+          this.addCrispEdges(cabWindshield, HEX.BLUE);
+          group.add(cabWindshield);
+
+          const beacon = new THREE.Mesh(
+            new THREE.BoxGeometry(1.4, 0.24, 0.45),
+            new THREE.MeshBasicMaterial({ color: HEX.RED })
+          );
+          beacon.position.set(0, 2.32, 3.6);
+          group.add(beacon);
+
+          const grille = new THREE.Mesh(
+            new THREE.BoxGeometry(1.2, 0.55, 0.1),
+            new THREE.MeshBasicMaterial({ color: HEX.BLUE })
+          );
+          grille.position.set(0, 0.78, 4.58);
+          group.add(grille);
+
+          for (const [wx, wz] of [[-1.08, 3.7], [1.08, 3.7], [-1.08, -1.2], [1.08, -1.2], [-1.08, -3.1], [1.08, -3.1]]) {
+            addWheel(wx, wz);
+          }
+        } else {
+          const isLaneChanger = type === 'lane_changer';
+          const bodyHex = isLaneChanger ? HEX.RED : HEX.WHITE;
+          const edgeHex = isLaneChanger ? HEX.WHITE : HEX.BLUE;
+
+          const bodyMat = new THREE.MeshStandardMaterial({
+            color: bodyHex,
+            emissive: bodyHex,
+            emissiveIntensity: 0.34,
+            roughness: 0.22,
+            metalness: 0.45
+          });
+
+          const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.56, 4.25), bodyMat);
+          lowerBody.position.set(0, 0.5, 0);
+          this.addCrispEdges(lowerBody, edgeHex);
+          group.add(lowerBody);
+
+          const hood = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.14, 1.35), bodyMat);
+          hood.position.set(0, 0.8, 1.25);
+          this.addCrispEdges(hood, edgeHex);
+          group.add(hood);
+
+          const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.52, 2.05), bodyMat);
+          cabin.position.set(0, 1.02, -0.15);
+          this.addCrispEdges(cabin, edgeHex);
+          group.add(cabin);
+
+          const frontGlass = new THREE.Mesh(
+            new THREE.BoxGeometry(1.42, 0.44, 0.12),
+            new THREE.MeshBasicMaterial({ color: HEX.BLACK })
+          );
+          frontGlass.position.set(0, 1.02, 0.88);
+          this.addCrispEdges(frontGlass, HEX.WHITE);
+          group.add(frontGlass);
+
+          const mirrorMat = new THREE.MeshBasicMaterial({ color: isLaneChanger ? HEX.WHITE : HEX.RED });
+          for (const mx of [-1.05, 1.05]) {
+            const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.24), mirrorMat);
+            mirror.position.set(mx, 0.88, 0.68);
+            group.add(mirror);
+          }
+
+          const grille = new THREE.Mesh(
+            new THREE.BoxGeometry(0.92, 0.24, 0.1),
+            new THREE.MeshBasicMaterial({ color: HEX.BLACK })
+          );
+          grille.position.set(0, 0.46, 2.13);
+          this.addCrispEdges(grille, HEX.WHITE);
+          group.add(grille);
+
+          if (isLaneChanger) {
+            const roofBar = new THREE.Mesh(
+              new THREE.BoxGeometry(1.1, 0.2, 0.35),
+              new THREE.MeshBasicMaterial({ color: HEX.WHITE })
+            );
+            roofBar.position.set(0, 1.36, -0.15);
+            group.add(roofBar);
+          }
+
+          for (const [wx, wz] of [[-0.95, -1.32], [0.95, -1.32], [-0.95, 1.32], [0.95, 1.32]]) {
+            addWheel(wx, wz);
+          }
+        }
+
+        const hlMat = new THREE.MeshBasicMaterial({ color: HEX.WHITE });
+        const frontZ = type === 'truck' ? 4.6 : 2.15;
+        for (const hx of [-0.66, 0.66]) {
+          const hl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.1), hlMat);
+          hl.position.set(hx, 0.6, frontZ);
+          group.add(hl);
+        }
+
+        const coneMat = new THREE.MeshBasicMaterial({
+          color: HEX.WHITE,
+          transparent: true,
+          opacity: 0.22
+        });
+        const cone = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 12.5), coneMat);
+        cone.rotation.x = -Math.PI / 2;
+        cone.position.set(0, 0.03, frontZ + 6.4);
+        group.add(cone);
+
+        this.scene.add(group);
+        return { group, wheels };
+      },
+
+      clearDynamic3D() {
+        for (const car of this.traffic) {
+          this.scene.remove(car.mesh);
+        }
+        this.traffic = [];
+
+        for (const sp of this.floatingSprites) {
+          this.scene.remove(sp.sprite);
+          if (sp.sprite.material.map) sp.sprite.material.map.dispose();
+          sp.sprite.material.dispose();
+        }
+        this.floatingSprites = [];
+      },
+
+      prepareLevel(levelIdx, resetLives = false) {
+        this.currentLevelIdx = levelIdx;
+        this.carsCleared = 0;
+        this.clearDynamic3D();
+        this.buildLevelScenery(levelIdx);
+
+        if (resetLives) {
+          this.runLives = 3;
+        }
+
+        document.querySelectorAll('.lvl-pill').forEach((pill) => {
+          const lvlNum = Number(pill.dataset.lvl);
+          if (lvlNum < levelIdx + 1) {
+            pill.className = 'lvl-pill px-3 py-1 rounded-lg font-display text-xs font-bold border border-gauntlet-white bg-gauntlet-blue text-gauntlet-white';
+          } else if (lvlNum === levelIdx + 1) {
+            pill.className = 'lvl-pill px-3 py-1 rounded-lg font-display text-xs font-bold border border-gauntlet-red bg-gauntlet-red text-gauntlet-white';
+          } else {
+            pill.className = 'lvl-pill px-3 py-1 rounded-lg font-display text-xs font-bold border border-gauntlet-blue bg-gauntlet-black text-gauntlet-white/60';
+          }
+        });
+
+        this.player = {
+          x: 0,
+          z: 0,
+          w: 1.9,
+          d: 4.2,
+          vx: 0,
+          hp: this.runLives,
+          maxHp: 3,
+          boost: 100,
+          boosting: false,
+          invuln: 0
+        };
+
+        this.playerGroup.position.set(0, 0, 0);
+        this.playerGroup.rotation.set(0, 0, 0);
+        this.spawnTimer = 14;
+        this.updateHUD();
+      },
+
+      startLevel(levelIdx, resetLives = false) {
+        this.resize();
+        this.prepareLevel(levelIdx, resetLives);
+        this.running = true;
+        this.lastTime = performance.now();
+        document.getElementById('gameOverlay').classList.add('hidden');
+        SoundFX.playPass(levelIdx);
+        requestAnimationFrame((t) => this.loop(t));
+      },
+
+      spawnIncomingWave() {
+        const cfg = LEVELS[this.currentLevelIdx];
+        const laneW = this.roadWidth / this.laneCount;
+
+        const safeLane = Math.floor(Math.random() * this.laneCount);
+        const availableLanes = [0, 1, 2, 3].filter(l => l !== safeLane);
+
+        for (let i = availableLanes.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [availableLanes[i], availableLanes[j]] = [availableLanes[j], availableLanes[i]];
+        }
+
+        const waveCount = Math.min(cfg.maxCarsPerWave, 1 + Math.floor(Math.random() * cfg.maxCarsPerWave));
+        const chosenLanes = availableLanes.slice(0, waveCount);
+
+        for (const lane of chosenLanes) {
+          const roll = Math.random();
+          let vehicleType = 'sedan';
+          if (roll < cfg.truckChance) {
+            vehicleType = 'truck';
+          } else if (roll < cfg.truckChance + cfg.laneChangerChance) {
+            vehicleType = 'lane_changer';
+          }
+
+          const lx = -this.roadWidth * 0.5 + laneW * (lane + 0.5);
+          const built = this.createIncomingVehicleMesh(vehicleType);
+          const spawnZ = -230 - Math.random() * 24;
+          built.group.position.set(lx, 0, spawnZ);
+
+          let targetX = lx;
+          if (vehicleType === 'lane_changer') {
+            const adj = lane === 0 ? 1 : (lane === 3 ? 2 : (Math.random() > 0.5 ? lane + 1 : lane - 1));
+            if (adj !== safeLane) {
+              targetX = -this.roadWidth * 0.5 + laneW * (adj + 0.5);
+            }
+          }
+
+          this.traffic.push({
+            mesh: built.group,
+            wheels: built.wheels,
+            vehicleType,
+            x: lx,
+            targetX,
+            z: spawnZ,
+            w: vehicleType === 'truck' ? 2.3 : 1.9,
+            d: vehicleType === 'truck' ? 8.2 : 4.2,
+            speedMult: vehicleType === 'truck' ? 0.88 : (vehicleType === 'lane_changer' ? 1.16 : 1.0),
+            cleared: false
+          });
+        }
+      },
+
+      spawnFloating3DText(x, y, z, text, colorHexStr) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 128;
+        const g = c.getContext('2d');
+        g.font = '900 42px Orbitron, sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = PALETTE.BLACK;
+        g.fillRect(46, 26, 420, 76);
+        g.strokeStyle = colorHexStr;
+        g.lineWidth = 6;
+        g.strokeRect(46, 26, 420, 76);
+        g.fillStyle = colorHexStr;
+        g.fillText(text, 256, 66);
+
+        const tex = new THREE.CanvasTexture(c);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+        const sprite = new THREE.Sprite(mat);
+        sprite.position.set(x, y, z);
+        sprite.scale.set(5.4, 1.35, 1);
+        this.scene.add(sprite);
+
+        this.floatingSprites.push({ sprite, life: 1.0 });
+      },
+
+      damagePlayer(reason = 'IMPACT!') {
+        const p = this.player;
+        if (p.invuln > 0) return;
+
+        this.runLives = Math.max(0, this.runLives - 1);
+        p.hp = this.runLives;
+        p.invuln = 65;
+        this.shake = 16;
+        SoundFX.playCrash();
+        this.spawnFloating3DText(p.x, 2.5, p.z, `${reason} -1 HEART`, PALETTE.RED);
+        this.updateHUD();
+
+        if (this.runLives <= 0) {
+          this.running = false;
+          this.overlayAction = 'retry';
+          const overlay = document.getElementById('gameOverlay');
+          overlay.classList.remove('hidden');
+          document.getElementById('overlayBadge').textContent = `ALL HEARTS LOST ON LEVEL ${this.currentLevelIdx + 1}`;
+          document.getElementById('overlayTitle').textContent = 'OUT OF HEARTS';
+          document.getElementById('overlayDesc').textContent = `You cleared ${this.carsCleared} / ${LEVELS[this.currentLevelIdx].carsToClear} vehicles on ${LEVELS[this.currentLevelIdx].name} (${this.score.toLocaleString()} PTS). Restart from Level 1 with 3 fresh hearts!`;
+          document.getElementById('primaryActionBtn').textContent = 'RESTART FULL RUN (3 HEARTS)';
+        }
+      },
+
+      completeCurrentLevel() {
+        this.running = false;
+        SoundFX.playLevelClear();
+        this.runLives += 1;
+        this.player.hp = this.runLives;
+        const levelBonus = (this.currentLevelIdx + 1) * 600 + this.runLives * 300;
+        this.score += levelBonus;
+        this.updateHUD();
+
+        const overlay = document.getElementById('gameOverlay');
+        overlay.classList.remove('hidden');
+
+        if (this.currentLevelIdx < LEVELS.length - 1) {
+          const nextLvl = LEVELS[this.currentLevelIdx + 1];
+          this.overlayAction = 'next';
+          document.getElementById('overlayBadge').textContent = `LEVEL ${this.currentLevelIdx + 1} CLEARED // +1 HEART AWARDED (${this.runLives} TOTAL)`;
+          document.getElementById('overlayTitle').textContent = `ADVANCING TO LEVEL ${nextLvl.num}`;
+          document.getElementById('overlayDesc').textContent = `+1 Bonus Heart earned! You now carry ${this.runLives} ${this.runLives === 1 ? 'Heart' : 'Hearts'} into ${nextLvl.name} — ${nextLvl.description}`;
+          document.getElementById('primaryActionBtn').textContent = `LAUNCH LEVEL ${nextLvl.num}`;
+        } else {
+          this.overlayAction = 'restart';
+          document.getElementById('overlayBadge').textContent = `ALL 4 LEVELS CONQUERED // +1 HEART (${this.runLives} REMAINING)`;
+          document.getElementById('overlayTitle').textContent = '3D HIGHWAY CHAMPION!';
+          document.getElementById('overlayDesc').textContent = `You conquered all 4 escalating stages of APEX 4 with ${this.runLives} ${this.runLives === 1 ? 'Heart' : 'Hearts'} remaining and a final score of ${this.score.toLocaleString()} PTS!`;
+          document.getElementById('primaryActionBtn').textContent = 'DRIVE GAUNTLET AGAIN';
+        }
+      },
+
+      loop(now) {
+        if (!this.running) return;
+        const dt = Math.min(32, now - this.lastTime) / 16.67;
+        this.lastTime = now;
+
+        this.update(dt);
+        this.renderScene();
+        requestAnimationFrame((t) => this.loop(t));
+      },
+
+      update(dt) {
+        const p = this.player;
+        const cfg = LEVELS[this.currentLevelIdx];
+
+        // 1. Turbo Boost State
+        const boostWanted = (this.keys['Space'] || this.keys['ShiftLeft'] || this.keys['ShiftRight']) && p.boost > 1;
+        if (boostWanted) {
+          p.boosting = true;
+          p.boost = Math.max(0, p.boost - 0.75 * dt);
+        } else {
+          p.boosting = false;
+          p.boost = Math.min(100, p.boost + 0.35 * dt);
+        }
+
+        const forwardSpeed = cfg.baseSpeed * (p.boosting ? 1.55 : 1.0);
+
+        // Scroll 3D Road Dashes & Light Gantries
+        for (const dash of this.roadDashes) {
+          dash.position.z += forwardSpeed * dt;
+          if (dash.position.z > 24) dash.position.z -= 312;
+        }
+        for (const arch of this.roadArches) {
+          arch.position.z += forwardSpeed * dt;
+          if (arch.position.z > 25) arch.position.z -= 280;
+        }
+        for (const prop of this.sceneryProps) {
+          prop.position.z += forwardSpeed * dt;
+          if (prop.position.z > 25) prop.position.z -= 300;
+        }
+        for (const rot of this.sceneryRotators) {
+          rot.mesh.rotation.z += rot.speed * dt;
+          rot.mesh.rotation.y += rot.speed * 0.6 * dt;
+        }
+
+        // 2. Player Lateral Steering & Body Roll
+        const leftHeld = this.keys['ArrowLeft'] || this.keys['KeyA'];
+        const rightHeld = this.keys['ArrowRight'] || this.keys['KeyD'];
+        const steerSpeed = 0.36;
+
+        if (leftHeld) {
+          p.vx = -steerSpeed;
+        } else if (rightHeld) {
+          p.vx = steerSpeed;
+        } else {
+          p.vx *= 0.76;
+        }
+
+        p.x += p.vx * dt;
+        const maxSide = this.roadWidth * 0.5 - 1.15;
+        if (p.x <= -maxSide) {
+          p.x = -maxSide + 0.55;
+          p.vx = 0.18;
+          this.damagePlayer('WALL HIT!');
+          if (!this.running) return;
+        } else if (p.x >= maxSide) {
+          p.x = maxSide - 0.55;
+          p.vx = -0.18;
+          this.damagePlayer('WALL HIT!');
+          if (!this.running) return;
+        }
+
+        this.playerGroup.position.x = p.x;
+        this.playerGroup.rotation.z = -p.vx * 0.42;
+        this.playerGroup.rotation.y = -p.vx * 0.25;
+        if (this.heroLight) this.heroLight.position.set(p.x, 4.5, 2.5);
+
+        for (const w of this.playerWheels) {
+          w.rotation.x -= forwardSpeed * 0.4 * dt;
+        }
+
+        this.playerFlameLeft.visible = p.boosting;
+        this.playerFlameRight.visible = p.boosting;
+        if (p.boosting) {
+          const s = 1.0 + Math.random() * 0.65;
+          this.playerFlameLeft.scale.set(1, 1, s);
+          this.playerFlameRight.scale.set(1, 1, s);
+        }
+
+        if (p.invuln > 0) {
+          p.invuln -= dt;
+          this.playerGroup.visible = Math.floor(p.invuln / 4) % 2 === 0;
+        } else {
+          this.playerGroup.visible = true;
+        }
+
+        // 3. Spawn & Move Incoming 3D Vehicles
+        this.spawnTimer -= dt;
+        if (this.spawnTimer <= 0) {
+          this.spawnIncomingWave();
+          this.spawnTimer = cfg.spawnInterval / (p.boosting ? 1.35 : 1.0);
+        }
+
+        for (let i = this.traffic.length - 1; i >= 0; i--) {
+          const car = this.traffic[i];
+          car.z += forwardSpeed * car.speedMult * dt;
+
+          // Spin incoming vehicle wheels realistically
+          if (car.wheels) {
+            for (const w of car.wheels) {
+              w.rotation.x += forwardSpeed * car.speedMult * 0.42 * dt;
+            }
+          }
+
+          // Smooth lane-shift maneuver for Level 3 & 4 Crimson Interceptors when at mid-distance
+          if (car.vehicleType === 'lane_changer' && car.z > -135 && car.z < -45 && Math.abs(car.targetX - car.x) > 0.05) {
+            const diff = car.targetX - car.x;
+            car.x += Math.sign(diff) * Math.min(Math.abs(diff), 0.14 * dt);
+            car.mesh.rotation.y = -Math.sign(diff) * 0.16;
+          } else {
+            car.mesh.rotation.y = 0;
+          }
+
+          car.mesh.position.set(car.x, 0, car.z);
+
+          // Collision Detection
+          const dx = Math.abs(p.x - car.x);
+          const dz = Math.abs(p.z - car.z);
+          if (dx < (p.w + car.w) * 0.45 && dz < (p.d + car.d) * 0.45) {
+            this.scene.remove(car.mesh);
+            this.traffic.splice(i, 1);
+            this.damagePlayer('CAR CRASH!');
+            if (!this.running) return;
+            continue;
+          }
+
+          // Passed Incoming Vehicle Safely!
+          if (!car.cleared && car.z > p.z + 2.4) {
+            car.cleared = true;
+            this.carsCleared++;
+            const nearMiss = dx < (p.w + car.w) * 0.45 + 2.2;
+            const pts = (nearMiss ? 250 : 120) * (this.currentLevelIdx + 1) * (p.boosting ? 2 : 1);
+            this.score += pts;
+            SoundFX.playPass(this.carsCleared);
+
+            if (nearMiss) {
+              this.spawnFloating3DText(p.x, 2.5, p.z, `CLOSE PASS! +${pts}`, PALETTE.WHITE);
+            }
+
+            if (this.carsCleared >= cfg.carsToClear) {
+              this.updateHUD();
+              this.completeCurrentLevel();
+              return;
+            }
+          }
+
+          if (car.z > 28) {
+            this.scene.remove(car.mesh);
+            this.traffic.splice(i, 1);
+          }
+        }
+
+        // 4. Update Floating Sprites & Screen Shake
+        for (let i = this.floatingSprites.length - 1; i >= 0; i--) {
+          const item = this.floatingSprites[i];
+          item.sprite.position.y += 0.045 * dt;
+          item.life -= 0.03 * dt;
+          item.sprite.material.opacity = Math.max(0, item.life);
+          if (item.life <= 0) {
+            this.scene.remove(item.sprite);
+            if (item.sprite.material.map) item.sprite.material.map.dispose();
+            item.sprite.material.dispose();
+            this.floatingSprites.splice(i, 1);
+          }
+        }
+
+        if (this.shake > 0) this.shake -= dt;
+        this.updateHUD();
+      },
+
+      updateHUD() {
+        const p = this.player;
+        const cfg = LEVELS[this.currentLevelIdx];
+        if (!p || !cfg) return;
+
+        const livesLeft = Math.max(0, p.hp);
+        const heartsStr = livesLeft > 0 ? '♥'.repeat(livesLeft) : '0';
+        const barScale = Math.max(p.maxHp, livesLeft);
+        document.getElementById('hudHpText').textContent = `${heartsStr} (${livesLeft})`;
+        document.getElementById('hudHpBar').style.width = `${(livesLeft / barScale) * 100}%`;
+
+        const boostPct = Math.round(p.boost);
+        document.getElementById('hudBoostText').textContent = `${boostPct}%`;
+        document.getElementById('hudBoostBar').style.width = `${boostPct}%`;
+
+        document.getElementById('hudLevelTitle').textContent = cfg.name;
+        document.getElementById('hudObjectiveText').textContent = `CLEAR ${cfg.carsToClear} TRAFFIC CARS (${this.carsCleared} / ${cfg.carsToClear})`;
+        document.getElementById('hudLevelProgressBar').style.width = `${Math.min(100, (this.carsCleared / cfg.carsToClear) * 100)}%`;
+
+        const mph = Math.round(cfg.mphDisplay * (p.boosting ? 1.45 : 1.0));
+        document.getElementById('hudSpeedBadge').textContent = `${mph} MPH`;
+
+        const badge = document.getElementById('hudDifficultyBadge');
+        badge.textContent = cfg.threat;
+        badge.className = this.currentLevelIdx >= 2
+          ? 'px-2 py-0.5 rounded bg-gauntlet-red text-gauntlet-white font-display text-[10px] font-black uppercase tracking-wider'
+          : 'px-2 py-0.5 rounded bg-gauntlet-blue text-gauntlet-white font-display text-[10px] font-black uppercase tracking-wider';
+
+        document.getElementById('hudScoreText').textContent = Math.floor(this.score).toLocaleString();
+      },
+
+      renderScene() {
+        if (!this.renderer || !this.scene || !this.camera || !this.player) return;
+
+        const p = this.player;
+        const targetFov = p.boosting ? 72 : 60;
+        this.camera.fov += (targetFov - this.camera.fov) * 0.12;
+        this.camera.updateProjectionMatrix();
+
+        // Elevated Chase Cam defaults to y=4.4 so you see incoming traffic far down the road!
+        let baseHeight = 4.4;
+        let baseDist = 7.6;
+        let lookAheadZ = -22;
+
+        if (this.cameraMode === 1) {
+          baseHeight = 1.75;
+          baseDist = -0.3;
+          lookAheadZ = -28;
+        } else if (this.cameraMode === 2) {
+          baseHeight = 10.5;
+          baseDist = 13.0;
+          lookAheadZ = -18;
+        }
+
+        const shakeX = this.shake > 0 ? (Math.random() - 0.5) * this.shake * 0.04 : 0;
+        const shakeY = this.shake > 0 ? (Math.random() - 0.5) * this.shake * 0.04 : 0;
+
+        const orbitX = Math.sin(this.camYawOffset) * baseDist;
+        const orbitZ = Math.cos(this.camYawOffset) * baseDist;
+
+        this.camera.position.set(
+          p.x * 0.78 + orbitX + shakeX,
+          Math.max(1.2, baseHeight + this.camPitchOffset * 6 + shakeY),
+          p.z + orbitZ
+        );
+        this.camera.lookAt(p.x * 0.85, 1.1, lookAheadZ);
+
+        this.renderer.render(this.scene, this.camera);
+      }
+    };
+
+    /* ========================================================================
+       5. RENDER 4-LEVEL DIFFICULTY ROADMAP CARDS
+       ======================================================================== */
+    function renderLevelRoadmap() {
+      const grid = document.getElementById('levelRoadmapGrid');
+      grid.innerHTML = LEVELS.map((lvl, idx) => {
+        const isRed = idx >= 2;
+        return `
+          <article class="rounded-2xl bg-gauntlet-black border-2 ${isRed ? 'border-gauntlet-red/85' : 'border-gauntlet-blue/85'} p-4 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="px-2.5 py-0.5 rounded font-hud text-[11px] font-bold uppercase tracking-wider ${isRed ? 'bg-gauntlet-red text-gauntlet-white' : 'bg-gauntlet-blue text-gauntlet-white'}">
+                  STAGE 0${lvl.num}
+                </span>
+                <span class="font-display text-xs font-black text-gauntlet-white">${lvl.carsToClear} CARS</span>
+              </div>
+              <h3 class="font-display text-sm font-black text-gauntlet-white">${lvl.name}</h3>
+              <p class="text-xs text-gauntlet-white/80 mt-2 leading-relaxed">${lvl.description}</p>
+            </div>
+            <div class="mt-4 pt-2.5 border-t border-gauntlet-white/15 flex justify-between text-[11px] font-hud uppercase tracking-wider text-gauntlet-white/75">
+              <span>Cruise: ${lvl.mphDisplay} MPH</span>
+              <span>Wave Size: ${lvl.maxCarsPerWave} Lane${lvl.maxCarsPerWave > 1 ? 's' : ''}</span>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    window.onload = function () {
+      renderLevelRoadmap();
+      DriveGauntlet.init();
+    };
+  </script>
+</body>
+</html>
